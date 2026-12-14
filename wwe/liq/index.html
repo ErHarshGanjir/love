@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liquid Mercury Cursor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            cursor: none;
+        }
+
+        body {
+            background-color: #050811;
+            color: #f1f5f9;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Fullscreen Canvas with SVG Gooey Filter */
+        #liquid-cursor-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9999;
+            filter: url('#gooey-effect');
+        }
+
+        /* Crisp Core Dot */
+        .core-dot {
+            position: fixed;
+            width: 6px;
+            height: 6px;
+            background: #ffffff;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10000;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px #38bdf8;
+        }
+
+        /* Main Layout */
+        .hero {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+            max-width: 700px;
+            padding: 2rem;
+        }
+
+        h1 {
+            font-size: 3.8rem;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            background: linear-gradient(120deg, #e0f2fe, #38bdf8, #6366f1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1.2rem;
+        }
+
+        p {
+            color: #94a3b8;
+            font-size: 1.15rem;
+            line-height: 1.6;
+            margin-bottom: 3rem;
+        }
+
+        /* Magnetic Buttons */
+        .btn-group {
+            display: flex;
+            gap: 2rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .magnetic-btn {
+            position: relative;
+            display: inline-block;
+            padding: 1.1rem 2.6rem;
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: #e2e8f0;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 14px;
+            text-decoration: none;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+            will-change: transform;
+        }
+
+        .magnetic-btn:hover {
+            border-color: #38bdf8;
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.3);
+            color: #ffffff;
+        }
+
+        /* Hide SVG filter container */
+        .svg-filters {
+            position: absolute;
+            width: 0;
+            height: 0;
+            pointer-events: none;
+        }
+
+        /* Restore normal cursor on touch devices */
+        @media (hover: none) and (pointer: coarse) {
+            #liquid-cursor-canvas, .core-dot {
+                display: none;
+            }
+            * {
+                cursor: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- SVG Filter that fuses overlapping circles into liquid -->
+    <svg class="svg-filters">
+        <defs>
+            <filter id="gooey-effect">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="8" result="blur" />
+                <feColorMatrix in="blur" mode="matrix" 
+                    values="1 0 0 0 0  
+                            0 1 0 0 0  
+                            0 0 1 0 0  
+                            0 0 0 22 -9" result="goo" />
+                <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+            </filter>
+        </defs>
+    </svg>
+
+    <!-- Liquid Canvas & Precision Dot -->
+    <canvas id="liquid-cursor-canvas"></canvas>
+    <div class="core-dot" id="coreDot"></div>
+
+    <!-- Page Content -->
+    <div class="hero">
+        <h1>Liquid Physics</h1>
+        <p>Swipe quickly across the screen to stretch the liquid mercury trail, click to splash droplets, or hover near the buttons to feel the magnetic pull.</p>
+        
+        <div class="btn-group">
+            <a href="#" class="magnetic-btn">Launch Project</a>
+            <a href="#" class="magnetic-btn">View Portfolio</a>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('liquid-cursor-canvas');
+        const ctx = canvas.getContext('2d');
+        const coreDot = document.getElementById('coreDot');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+        // Mouse state
+        const mouse = { x: width / 2, y: height / 2, targetX: width / 2, targetY: height / 2 };
+        let isHoveringBtn = false;
+
+        // Liquid Chain Nodes
+        const numNodes = 14;
+        const nodes = [];
+        for (let i = 0; i < numNodes; i++) {
+            nodes.push({
+                x: width / 2,
+                y: height / 2,
+                radius: Math.max(4, 18 - i * 1.1)
+            });
+        }
+
+        // Splash Droplets on Click
+        let splashes = [];
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.targetX = e.clientX;
+            mouse.targetY = e.clientY;
+            coreDot.style.left = `${e.clientX}px`;
+            coreDot.style.top = `${e.clientY}px`;
+        });
+
+        window.addEventListener('mousedown', (e) => {
+            for (let i = 0; i < 8; i++) {
+                const angle = (Math.PI * 2 / 8) * i + Math.random() * 0.5;
+                const speed = 3 + Math.random() * 4;
+                splashes.push({
+                    x: e.clientX,
+                    y: e.clientY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: 7 + Math.random() * 5,
+                    life: 1
+                });
+            }
+        });
+
+        // Magnetic Button Physics
+        const magneticBtns = document.querySelectorAll('.magnetic-btn');
+        magneticBtns.forEach(btn => {
+            btn.addEventListener('mousemove', (e) => {
+                isHoveringBtn = true;
+                const rect = btn.getBoundingClientRect();
+                const btnCenterX = rect.left + rect.width / 2;
+                const btnCenterY = rect.top + rect.height / 2;
+
+                // Pull button slightly toward cursor
+                const deltaX = (e.clientX - btnCenterX) * 0.35;
+                const deltaY = (e.clientY - btnCenterY) * 0.35;
+                btn.style.transform = `translate(${deltaX}px, ${deltaY}px)`;
+            });
+
+            btn.addEventListener('mouseleave', () => {
+                isHoveringBtn = false;
+                btn.style.transform = `translate(0px, 0px)`;
+            });
+        });
+
+        // Main Animation Loop
+        function render() {
+            ctx.clearRect(0, 0, width, height);
+
+            // Smooth lead node movement
+            mouse.x += (mouse.targetX - mouse.x) * 0.35;
+            mouse.y += (mouse.targetY - mouse.y) * 0.35;
+
+            nodes[0].x = mouse.x;
+            nodes[0].y = mouse.y;
+
+            // Update trailing liquid blobs
+            for (let i = 1; i < nodes.length; i++) {
+                const prev = nodes[i - 1];
+                const curr = nodes[i];
+                curr.x += (prev.x - curr.x) * 0.38;
+                curr.y += (prev.y - curr.y) * 0.38;
+            }
+
+            // Draw Liquid Chain
+            nodes.forEach((node, index) => {
+                ctx.beginPath();
+                const dynamicRadius = isHoveringBtn && index === 0 ? node.radius * 1.6 : node.radius;
+                ctx.arc(node.x, node.y, dynamicRadius, 0, Math.PI * 2);
+                
+                // Cool Cyan-to-Indigo Gradient Color
+                ctx.fillStyle = index < 4 ? '#38bdf8' : '#6366f1';
+                ctx.fill();
+            });
+
+            // Draw & Update Click Splashes
+            for (let i = splashes.length - 1; i >= 0; i--) {
+                const s = splashes[i];
+                s.x += s.vx;
+                s.y += s.vy;
+                s.vx *= 0.92;
+                s.vy *= 0.92;
+                s.life -= 0.035;
+                s.radius *= 0.95;
+
+                if (s.life <= 0) {
+                    splashes.splice(i, 1);
+                    continue;
+                }
+
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fill();
+            }
+
+            requestAnimationFrame(render);
+        }
+
+        render();
+    </script>
+</body>
+</html>
