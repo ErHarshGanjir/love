@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gravity Web & Shockwave Cursor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            cursor: none;
+        }
+
+        body {
+            background-color: #030712;
+            color: #f8fafc;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #gravity-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .cursor-reticle {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 28px;
+            height: 28px;
+            border: 1.5px solid #38bdf8;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 100;
+            transform: translate(-50%, -50%);
+            transition: width 0.25s ease, height 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .cursor-reticle::after {
+            content: "";
+            width: 4px;
+            height: 4px;
+            background: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 10px #38bdf8;
+        }
+
+        body.hovering .cursor-reticle {
+            width: 64px;
+            height: 64px;
+            border-color: #818cf8;
+            background-color: rgba(129, 140, 248, 0.12);
+            backdrop-filter: blur(2px);
+        }
+
+        .content {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+            max-width: 680px;
+            padding: 2.5rem;
+            pointer-events: none;
+        }
+
+        h1 {
+            font-size: 3.8rem;
+            font-weight: 800;
+            letter-spacing: -1.5px;
+            background: linear-gradient(135deg, #f8fafc 20%, #38bdf8 60%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 1rem;
+        }
+
+        p {
+            color: #94a3b8;
+            font-size: 1.15rem;
+            line-height: 1.6;
+            margin-bottom: 2.5rem;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1.25rem;
+            justify-content: center;
+            pointer-events: auto;
+        }
+
+        .btn {
+            padding: 1rem 2.2rem;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #f8fafc;
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 12px;
+            text-decoration: none;
+            backdrop-filter: blur(8px);
+            transition: all 0.25s ease;
+            cursor: none;
+        }
+
+        .btn:hover {
+            border-color: #38bdf8;
+            box-shadow: 0 0 25px rgba(56, 189, 248, 0.35);
+            transform: translateY(-2px);
+        }
+
+        @media (hover: none) and (pointer: coarse) {
+            .cursor-reticle { display: none; }
+            * { cursor: auto; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gravity-canvas"></canvas>
+    <div class="cursor-reticle" id="reticle"></div>
+
+    <div class="content">
+        <h1>Kinetic Gravity Web</h1>
+        <p>Move to weave live energy threads between floating nodes, click anywhere to unleash a shockwave, and toggle gravity modes below.</p>
+        
+        <div class="controls">
+            <button class="btn hover-target" id="modeBtn">Mode: Attract Web</button>
+            <a href="#" class="btn hover-target">Explore Work</a>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gravity-canvas');
+        const ctx = canvas.getContext('2d');
+        const reticle = document.getElementById('reticle');
+        const modeBtn = document.getElementById('modeBtn');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            initParticles();
+        });
+
+        const mouse = { x: -1000, y: -1000, radius: 190 };
+        let repelMode = false;
+        let shockwaves = [];
+        let particles = [];
+
+        modeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            repelMode = !repelMode;
+            modeBtn.textContent = repelMode ? 'Mode: Forcefield Repel' : 'Mode: Attract Web';
+        });
+
+        document.querySelectorAll('.hover-target').forEach(el => {
+            el.addEventListener('mouseenter', () => document.body.classList.add('hovering'));
+            el.addEventListener('mouseleave', () => document.body.classList.remove('hovering'));
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+            reticle.style.left = `${e.clientX}px`;
+            reticle.style.top = `${e.clientY}px`;
+        });
+
+        window.addEventListener('mousedown', (e) => {
+            shockwaves.push({
+                x: e.clientX,
+                y: e.clientY,
+                radius: 10,
+                maxRadius: 380,
+                alpha: 1
+            });
+
+            particles.forEach(p => {
+                const dx = p.x - e.clientX;
+                const dy = p.y - e.clientY;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 260 && dist > 0) {
+                    const force = (260 - dist) / 260;
+                    p.vx += (dx / dist) * force * 14;
+                    p.vy += (dy / dist) * force * 14;
+                }
+            });
+        });
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.baseVx = (Math.random() - 0.5) * 0.8;
+                this.baseVy = (Math.random() - 0.5) * 0.8;
+                this.vx = this.baseVx;
+                this.vy = this.baseVy;
+                this.size = Math.random() * 2 + 1.2;
+            }
+
+            update() {
+                this.vx += (this.baseVx - this.vx) * 0.04;
+                this.vy += (this.baseVy - this.vy) * 0.04;
+
+                const dx = mouse.x - this.x;
+                const dy = mouse.y - this.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist < mouse.radius && dist > 0) {
+                    const force = (mouse.radius - dist) / mouse.radius;
+                    const direction = repelMode ? -1 : 1;
+                    this.vx += (dx / dist) * force * 0.45 * direction;
+                    this.vy += (dy / dist) * force * 0.45 * direction;
+                }
+
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (this.x < 0) this.x = width;
+                if (this.x > width) this.x = 0;
+                if (this.y < 0) this.y = height;
+                if (this.y > height) this.y = 0;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = '#38bdf8';
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            particles = [];
+            const count = Math.min(110, Math.floor((width * height) / 11000));
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.radius += 14;
+                sw.alpha = 1 - (sw.radius / sw.maxRadius);
+
+                if (sw.alpha <= 0) {
+                    shockwaves.splice(i, 1);
+                    continue;
+                }
+
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(56, 189, 248, ${sw.alpha * 0.6})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            for (let i = 0; i < particles.length; i++) {
+                const p1 = particles[i];
+                p1.update();
+                p1.draw();
+
+                const distToMouse = Math.hypot(mouse.x - p1.x, mouse.y - p1.y);
+                if (distToMouse < mouse.radius) {
+                    const alpha = 1 - (distToMouse / mouse.radius);
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(mouse.x, mouse.y);
+                    ctx.strokeStyle = repelMode
+                        ? `rgba(244, 63, 94, ${alpha * 0.7})`
+                        : `rgba(56, 189, 248, ${alpha * 0.85})`;
+                    ctx.lineWidth = 1.2;
+                    ctx.stroke();
+                }
+
+                for (let j = i + 1; j < particles.length; j++) {
+                    const p2 = particles[j];
+                    const distBetween = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+                    if (distBetween < 105 && distToMouse < mouse.radius * 1.1) {
+                        const alpha = (1 - distBetween / 105) * (1 - distToMouse / (mouse.radius * 1.1));
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.strokeStyle = `rgba(129, 140, 248, ${alpha * 0.6})`;
+                        ctx.lineWidth = 0.8;
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        initParticles();
+        animate();
+    </script>
+</body>
+</html>
