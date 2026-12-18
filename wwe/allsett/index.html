@@ -2,7 +2,6 @@
 <html>
 <head>
     <title>AllSett</title>
-    
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 
@@ -40,54 +39,52 @@
 
 <body>
 
-    <!-- i fream url               https://script.google.com/macros/s/AKfycbx2KVyvFiSVQE5EF8IDl-3BiL7RN2uW4QcSNiP7g25wEP6GYzfaJWWmtVTwckEYnCsF7w/exec     -->
+    <!-- iframe url: https://script.google.com/macros/s/AKfycbx2KVyvFiSVQE5EF8IDl-3BiL7RN2uW4QcSNiP7g25wEP6GYzfaJWWmtVTwckEYnCsF7w/exec -->
     <iframe
         id="content-frame"
-        allow="clipboard-read; clipboard-write"
+        allow="web-share; clipboard-read; clipboard-write"
         src="https://script.google.com/macros/s/AKfycbwvYGhU2IaLTIWJqBGQ60YTajWuc7COpt1jNsfYhWcY4M2CZHZB8ig5xPgaiRvitq7m/exec">
     </iframe>
 
     <button id="installBtn" style="
-  position: fixed;
-  top: 15px;
-  right: 15px;
-  padding: 10px 16px;
-  background: #0f172a;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 14px;
-  cursor: pointer;
-  z-index: 999999;
-  display: none;">
-  ⬇ Install App
-</button>
-
+        position: fixed;
+        top: 15px;
+        right: 15px;
+        padding: 10px 16px;
+        background: #0f172a;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        font-size: 14px;
+        cursor: pointer;
+        z-index: 999999;
+        display: none;">
+        ⬇ Install App
+    </button>
 
     <!-- Service worker registration -->
-<script>
-let deferredPrompt;
-const installBtn = document.getElementById("installBtn");
+    <script>
+        let deferredPrompt;
+        const installBtn = document.getElementById("installBtn");
 
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-  installBtn.style.display = 'block';
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installBtn.style.display = 'block';
 
-  installBtn.addEventListener('click', () => {
-    installBtn.style.display = 'none';
-    deferredPrompt.prompt();
+            installBtn.addEventListener('click', () => {
+                installBtn.style.display = 'none';
+                deferredPrompt.prompt();
 
-    deferredPrompt.userChoice.then((choiceResult) => {
-      if (choiceResult.outcome === 'accepted') {
-        console.log('User accepted the install prompt');
-      }
-      deferredPrompt = null;
-    });
-  });
-});
-</script>
-
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('User accepted the install prompt');
+                    }
+                    deferredPrompt = null;
+                });
+            });
+        });
+    </script>
 
 </body>
 </html>
